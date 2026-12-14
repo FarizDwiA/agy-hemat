@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# agy-hemat — wrapper hemat kredit buat Antigravity CLI (agy).
+#
+# Prinsipnya:
+#  1. Model ringan buat tugas ringan (Hydrogen low), naik tingkat cuma kalau perlu.
+#  2. Effort rendah buat tugas sederhana — effort tinggi = thinking token banyak.
+#  3. Tiap tugas = sesi baru sekali jalan (-p), jadi konteks percakapan lama
+#     tidak ikut terkirim ulang di setiap turn.
+#  4. Rencana dulu (--mode plan) sebelum eksekusi, biar tidak iterasi sia-sia.
+#  5. Jangan pakai custom agent buat tugas biasa — custom agent bisa bakar
+#     kuota berkali lipat karena thinking token-nya besar.
+#
+# Model default bisa diubah lewat environment variable, misal:
+#   AGY_HEMAT_RINGAN=gemini-4-hydrogen-low
+#   AGY_HEMAT_SEDANG=gemini-4-hydrogen-medium
+#   AGY_HEMAT_BERAT=gemini-4-hydrogen-high
+# Nama model default mengikuti daftar model agy saat script ini ditulis.
+# Kalau agy menolak nama model, cek daftar yang benar dengan:  agy-hemat model
+#
+# BUTUH LOGIN: pastikan `agy` sudah login (agy login) sebelum memakai
+# wrapper ini. Kalau agy menolak dengan 'authentication required', login ulang.
+
+set -u
+AGY="${AGY:-$HOME/.local/bin/agy}"
+
+RINGAN="${AGY_HEMAT_RINGAN:-gemini-4-hydrogen-low}"
+SEDANG="${AGY_HEMAT_SEDANG:-gemini-4-hydrogen-medium}"
+BERAT="${AGY_HEMAT_BERAT:-gemini-4-hydrogen-high}"
+
+pakai() {
+  local model="$1"; shift
+  local effort="$1"; shift
+  local mode="${1:-}"; shift || true
+  local prompt="$1"
+  local args=(-p --model "$model" --effort "$effort" --output-format text)
+  [ -n "$mode" ] && args+=(--mode "$mode")
+  "$AGY" "${args[@]}" "$prompt"
+  local code=$?
+  if [ $code -ne 0 ]; then
+    echo ""
+    echo "[agy-hemat] Gagal jalan. Kalau pesannya 'authentication required', login dulu: agy login"
+  fi
+  return $code
+}
+
+tanya_konfirmasi() {
+  local pesan="$1"
+  echo "$pesan"
+  printf "Lanjut? (y/N): "
+  read -r jawab
+  case "$jawab" in
+    y|Y|ya|YA) return 0 ;;
+    *) echo "[agy-hemat] Batal."; return 1 ;;
+  esac
+}
+
+bantuan() {
+  cat <<'EOF'
+agy-hemat — pakai Antigravity sehemat mungkin
+
+  agy-hemat tanya "pertanyaan..."     Tanya cepat / edit kecil
+                                      (Hydrogen low, effort low)
+  agy-hemat buat "tugas..."           Bikin / ubah kode biasa
+                                      (Hydrogen medium, effort medium)
+  agy-hemat rencana "tugas..."        Minta rencana dulu, belum eksekusi
+                                      (mode plan, Hydrogen low)
+  agy-hemat berat "tugas..."          Bug susah / arsitektur, minta konfirmasi dulu
+                                      (Hydrogen high, effort high)
+  agy-hemat berat --ya "tugas..."     Sama, tanpa konfirmasi
+  agy-hemat cek                       Lihat sisa kuota (agy usage)
+  agy-hemat model                     Lihat daftar model (agy models)
+  agy-hemat bersih                    Hapus percakapan lama (agy conversations clean)
+  agy-hemat help                      Bantuan ini
+
+Aturan hemat:
+  - Satu tugas = satu perintah baru, jangan lanjutin percakapan panjang.
+  - Jangan paste kode panjang; suruh baca file-nya aja (@path / nama file).
+  - Kalau tugas gagal 2x di model ringan, baru naik ke 'berat'.
+EOF
+}
+
+[ $# -eq 0 ] && { bantuan; exit 0; }
+
+cmd="$1"; shift || true
+case "$cmd" in
+  tanya)
+    [ $# -eq 0 ] && { echo "Pakai: agy-hemat tanya \"pertanyaan...\""; exit 1; }
+    pakai "$RINGAN" low "" "$*"
+    ;;
+  buat)
+    [ $# -eq 0 ] && { echo "Pakai: agy-hemat buat \"tugas...\""; exit 1; }
+    pakai "$SEDANG" medium "" "$*"
+    ;;
+  rencana)
+    [ $# -eq 0 ] && { echo "Pakai: agy-hemat rencana \"tugas...\""; exit 1; }
+    pakai "$RINGAN" low plan "$*"
+    ;;
+  berat)
+    ya=""
+    [ "${1:-}" = "--ya" ] && { ya=1; shift; }
+    [ $# -eq 0 ] && { echo "Pakai: agy-hemat berat [--ya] \"tugas...\""; exit 1; }
+    if [ -z "$ya" ]; then
+      tanya_konfirmasi "[agy-hemat] 'berat' pakai model + effort tinggi, kuotanya paling boros. Yakin?" || exit 1
+    fi
+    pakai "$BERAT" high "" "$*"
+    ;;
+  cek)
+    "$AGY" usage
+    ;;
+  model)
+    "$AGY" models
+    ;;
+  bersih)
+    tanya_konfirmasi "[agy-hemat] Hapus percakapan lama yang tersimpan?" || exit 1
+    "$AGY" conversations clean
+    ;;
+  help|--help|-h)
+    bantuan
+    ;;
+  *)
+    echo "[agy-hemat] Perintah tidak dikenal: $cmd"
+    bantuan
+    exit 1
+    ;;
+esac

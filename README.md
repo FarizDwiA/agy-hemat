@@ -10,6 +10,12 @@ per tugas, dan rencana dulu sebelum eksekusi.
 > questions to the lightest model, everyday coding to a medium model,
 > and reserves the heavy model (with a confirmation prompt) for hard bugs.
 
+## Syarat / Requirements
+
+- Bash (Linux/macOS, atau WSL di Windows).
+- Antigravity CLI (`agy`) sudah terpasang dan sudah login (`agy login`).
+- `~/.local/bin` ada di `PATH` (atau sesuaikan lokasi symlink-nya).
+
 ## Pasang / Install
 
 ```bash
@@ -34,6 +40,7 @@ agy-hemat berat --ya "tugas..."           # sama, tanpa konfirmasi
 agy-hemat cek                             # lihat sisa kuota (agy usage)
 agy-hemat model                           # daftar model yang tersedia (agy models)
 agy-hemat bersih                          # hapus percakapan lama (agy conversations clean)
+agy-hemat versi                           # versi agy-hemat
 agy-hemat help                            # bantuan
 ```
 
@@ -69,6 +76,26 @@ AGY_HEMAT_BERAT=gemini-4-hydrogen-high
 Nama model bisa berubah sewaktu-waktu. Kalau `agy` menolak nama model,
 jalankan `agy-hemat model` untuk melihat daftar yang benar, lalu sesuaikan
 env var di atas.
+
+## Masalah umum / Troubleshooting
+
+- **`authentication required`** — sesi login `agy` kedaluwarsa. Jalankan
+  `agy login` lagi. Login bisa kedaluwarsa cukup cepat, jadi login ulang
+  tepat sebelum memakai wrapper ini.
+- **Model ditolak / tidak dikenal** — nama model berubah. Jalankan
+  `agy-hemat model`, lalu set `AGY_HEMAT_RINGAN` / `AGY_HEMAT_SEDANG` /
+  `AGY_HEMAT_BERAT` ke nama yang benar.
+- **Kuota habis** — cek dengan `agy-hemat cek`; kuota mingguan reset
+  berkala, tunggu reset berikutnya atau turunkan pemakaian model berat.
+- **`agy-hemat: command not found`** — symlink belum dibuat atau
+  `~/.local/bin` belum masuk `PATH`. Ulangi langkah Pasang di atas.
+- **Binary agy tidak ditemukan** — `agy` belum terpasang, atau lokasinya
+  bukan `~/.local/bin/agy`. Pasang Antigravity CLI, atau set env var
+  `AGY` ke lokasi binary-nya.
+
+## Perubahan / Changelog
+
+Lihat [CHANGELOG.md](CHANGELOG.md).
 
 ## Lisensi / License
 

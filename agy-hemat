@@ -22,12 +22,22 @@
 
 set -u
 AGY="${AGY:-$HOME/.local/bin/agy}"
+AGY_HEMAT_VERSI="0.2.0"
+
+pastikan_agy() {
+  if [ ! -x "$AGY" ]; then
+    echo "[agy-hemat] Binary agy tidak ditemukan di: $AGY"
+    echo "[agy-hemat] Pasang Antigravity CLI dulu, atau arahkan env var AGY ke lokasinya."
+    exit 1
+  fi
+}
 
 RINGAN="${AGY_HEMAT_RINGAN:-gemini-4-hydrogen-low}"
 SEDANG="${AGY_HEMAT_SEDANG:-gemini-4-hydrogen-medium}"
 BERAT="${AGY_HEMAT_BERAT:-gemini-4-hydrogen-high}"
 
 pakai() {
+  pastikan_agy
   local model="$1"; shift
   local effort="$1"; shift
   local mode="${1:-}"; shift || true
@@ -70,6 +80,7 @@ agy-hemat — pakai Antigravity sehemat mungkin
   agy-hemat cek                       Lihat sisa kuota (agy usage)
   agy-hemat model                     Lihat daftar model (agy models)
   agy-hemat bersih                    Hapus percakapan lama (agy conversations clean)
+  agy-hemat versi                     Versi agy-hemat (dan versi agy kalau ada)
   agy-hemat help                      Bantuan ini
 
 Aturan hemat:
@@ -105,14 +116,23 @@ case "$cmd" in
     pakai "$BERAT" high "" "$*"
     ;;
   cek)
+    pastikan_agy
     "$AGY" usage
     ;;
   model)
+    pastikan_agy
     "$AGY" models
     ;;
   bersih)
+    pastikan_agy
     tanya_konfirmasi "[agy-hemat] Hapus percakapan lama yang tersimpan?" || exit 1
     "$AGY" conversations clean
+    ;;
+  versi|--version|-V)
+    echo "agy-hemat $AGY_HEMAT_VERSI"
+    if [ -x "$AGY" ]; then
+      "$AGY" --version 2>/dev/null || true
+    fi
     ;;
   help|--help|-h)
     bantuan
